@@ -261,6 +261,9 @@ mod local {
     pub type Listener = TcpListener;
     pub type Stream = TcpStream;
 
+    /// Win32 error returned when another handle holds the lock file open.
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+
     pub fn prepare_directory(path: &Path) -> io::Result<()> {
         fs::create_dir_all(path)
     }
@@ -286,6 +289,7 @@ mod local {
                 io::ErrorKind::AlreadyExists | io::ErrorKind::PermissionDenied => {
                     Error::AlreadyRunning
                 }
+                _ if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => Error::AlreadyRunning,
                 _ => Error::Lock(error),
             })
     }
