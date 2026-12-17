@@ -97,6 +97,24 @@ jobs:
         with:
           node-version: "24"
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: TEMP probe basedpyright
+        continue-on-error: true
+        run: |
+          for v in 1.39.10 1.40.2; do
+            python -m venv "/tmp/bp-$v" && "/tmp/bp-$v/bin/pip" -q install "basedpyright==$v"
+            for d in 0 8; do
+              echo "=== basedpyright $v, request after ${d}s"
+              PATH="/tmp/bp-$v/bin:$PATH" timeout 120 python .github/lsp-probe.py tests/demo-projects/python "$d"
+            done
+          done
+          cargo build -q --locked
+          echo "=== lighter --log debug"
+          time PATH="/tmp/bp-1.40.2/bin:$PATH" target/debug/lighter --lang python --project tests/demo-projects/python --format html --no-tree-sitter --log debug tests/demo-projects/python/app.py
+
       - name: Install language servers
         run: |
           go install golang.org/x/tools/gopls@v0.23.0
