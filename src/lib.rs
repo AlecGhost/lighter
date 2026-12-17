@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::io::Write;
 use std::ops::Range;
@@ -158,6 +159,11 @@ impl Highlighter {
 
     /// Highlight source with tree-sitter syntax and LSP semantic information.
     pub fn highlight(&self, input: Input<'_>) -> Result<String> {
+        let source = normalize_line_endings(input.source);
+        let input = Input {
+            source: &source,
+            ..input
+        };
         let tree_sitter_spans = if self.options.tree_sitter {
             // TODO: get injections and add lsp highlighting for injected languages
             arborium::Highlighter::new().highlight_spans(&input.lang, input.source)?
@@ -194,6 +200,14 @@ impl Highlighter {
             &self.options.theme,
             self.options.lines,
         ))
+    }
+}
+
+/// Rewrite CRLF line endings as LF, so every renderer and line selection sees one newline form.
+fn normalize_line_endings(source: &str) -> Cow<'_, str> {
+    match source.contains("\r\n") {
+        true => Cow::Owned(source.replace("\r\n", "\n")),
+        false => Cow::Borrowed(source),
     }
 }
 
@@ -486,6 +500,36 @@ mauve = "#010203"
             .unwrap();
 
         assert_eq!(output, SOURCE);
+    }
+
+    #[test]
+    fn crlf_input_renders_like_lf_input() {
+        const LF_SOURCE: &str = "fn main() {}\nlet value = 1;\n";
+        let registry = Rc::new(RefCell::new(lsp::ServerRegistry::default()));
+        let highlighter = Highlighter::with_options(
+            registry,
+            HighlightOptions {
+                lsp: false,
+                output: Output::Html,
+                ..HighlightOptions::default()
+            },
+            logging::LogLevel::default(),
+        );
+        let highlight = |source: &str| {
+            highlighter
+                .highlight(Input {
+                    source,
+                    path: None,
+                    project: None,
+                    lang: LangName::from("rust"),
+                })
+                .unwrap()
+        };
+
+        let crlf_output = highlight(&LF_SOURCE.replace('\n', "\r\n"));
+
+        assert!(!crlf_output.contains('\r'));
+        assert_eq!(crlf_output, highlight(LF_SOURCE));
     }
 
     fn assert_ordered(text: &str, first: &str, second: &str) {
