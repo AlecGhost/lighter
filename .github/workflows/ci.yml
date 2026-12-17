@@ -97,18 +97,19 @@ jobs:
         with:
           node-version: "24"
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
       - name: Install language servers
         run: |
           go install golang.org/x/tools/gopls@v0.23.0
+          python -m pip install basedpyright==1.40.2
           npm install --global typescript-language-server@6.1.0
           npm ci --prefix tests/demo-projects/typescript
 
-      # The Python snapshot does not match basedpyright's output in CI (parameters come back
-      # as variables), so it is excluded until that is resolved.
       - name: Test
-        run: >-
-          cargo test --locked --test semantic_highlighting --
-          --test-threads=1 --skip python_uses_basedpyright_semantic_tokens
+        run: cargo test --locked --test semantic_highlighting -- --test-threads=1
 
   latex:
     name: LaTeX cache
