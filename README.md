@@ -29,7 +29,7 @@ an interactive comparison of Highlight.js, Arborium, and Lighter output.
 ## Installation
 
 Lighter is currently installed from source.
-It requires a recent stable Rust toolchain.
+It requires the Rust toolchain version given by `rust-version` in `Cargo.toml`, or newer.
 
 ```sh
 git clone https://github.com/AlecGhost/lighter.git

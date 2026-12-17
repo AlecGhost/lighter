@@ -3,6 +3,7 @@ name = "alecghost-lighter"
 description = "IDE-grade code highlighting"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.96"
 repository = "https://github.com/AlecGhost/lighter"
 license = "Apache-2.0"
 

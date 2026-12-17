@@ -152,14 +152,11 @@ fn operation_errors_use_stderr_without_a_successful_fragment() {
 
 #[test]
 fn configured_server_failures_are_reported_as_highlight_errors() {
+    const MISSING_SERVER: &str = "lighter-language-server-does-not-exist";
     let environment = TestEnvironment::new();
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("lighter.toml");
-    fs::write(
-        &config,
-        "[servers]\nrust = \"lighter-language-server-does-not-exist\"\n",
-    )
-    .unwrap();
+    fs::write(&config, format!("[servers]\nrust = \"{MISSING_SERVER}\"\n")).unwrap();
 
     let output = environment.run(
         [
@@ -174,7 +171,15 @@ fn configured_server_failures_are_reported_as_highlight_errors() {
 
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
-    insta::assert_snapshot!("missing_language_server", snapshot(&output));
+    // The spawn error text is platform-specific; compare against what this platform reports.
+    let not_found = std::process::Command::new(MISSING_SERVER)
+        .spawn()
+        .unwrap_err()
+        .to_string();
+    insta::assert_snapshot!(
+        "missing_language_server",
+        snapshot(&output).replace(&not_found, "<executable not found>")
+    );
 }
 
 #[test]

@@ -76,7 +76,7 @@ impl OptionName {
 }
 
 #[derive(Parser, Debug)]
-#[command(name = BIN_NAME, version, about, args_conflicts_with_subcommands = true)]
+#[command(name = BIN_NAME, bin_name = BIN_NAME, version, about, args_conflicts_with_subcommands = true)]
 pub struct Interface {
     #[command(subcommand)]
     pub command: Option<Command>,

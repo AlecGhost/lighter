@@ -230,6 +230,9 @@ mod local {
         UnixStream::connect(&paths.endpoint)
     }
 
+    /// Standard handles are close-on-exec, so the daemon never inherits them.
+    pub fn stop_stdio_inheritance() {}
+
     pub fn acquire_lock(path: &Path) -> Result<File> {
         let mut file = OpenOptions::new()
             .create(true)
@@ -261,6 +264,9 @@ mod local {
     pub type Listener = TcpListener;
     pub type Stream = TcpStream;
 
+    /// Win32 error returned when another handle holds the lock file open.
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+
     pub fn prepare_directory(path: &Path) -> io::Result<()> {
         fs::create_dir_all(path)
     }
@@ -275,6 +281,29 @@ mod local {
         TcpStream::connect(fs::read_to_string(&paths.endpoint)?)
     }
 
+    /// Windows children inherit every inheritable handle, so the daemon would otherwise keep
+    /// the caller's stdout and stderr pipes open and a caller reading them to EOF would hang.
+    pub fn stop_stdio_inheritance() {
+        use std::os::windows::io::{AsRawHandle, RawHandle};
+
+        const HANDLE_FLAG_INHERIT: u32 = 0x0000_0001;
+
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn SetHandleInformation(handle: RawHandle, mask: u32, flags: u32) -> i32;
+        }
+
+        let handles = [
+            io::stdin().as_raw_handle(),
+            io::stdout().as_raw_handle(),
+            io::stderr().as_raw_handle(),
+        ];
+        for handle in handles {
+            // Best effort: absent or unusual handles keep their flags.
+            let _ = unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) };
+        }
+    }
+
     pub fn acquire_lock(path: &Path) -> Result<File> {
         OpenOptions::new()
             .create(true)
@@ -286,6 +315,7 @@ mod local {
                 io::ErrorKind::AlreadyExists | io::ErrorKind::PermissionDenied => {
                     Error::AlreadyRunning
                 }
+                _ if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => Error::AlreadyRunning,
                 _ => Error::Lock(error),
             })
     }
@@ -388,6 +418,7 @@ pub fn spawn(arguments: &[OsString]) -> Result<()> {
         const DETACHED_PROCESS: u32 = 0x0000_0008;
         command.creation_flags(CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS);
     }
+    local::stop_stdio_inheritance();
     let mut child = command.spawn().map_err(Error::Spawn)?;
 
     (0..STARTUP_ATTEMPTS)
