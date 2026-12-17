@@ -67,9 +67,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      # Semantic snapshot tests need pinned language servers and run in the `semantic` job.
+      # Semantic snapshot tests (`*_semantic_tokens`) need pinned language servers and run in
+      # the `semantic` job. The leading underscore keeps `lsp::tests::semantic_tokens_*` running.
       - name: Test
-        run: cargo test --locked -- --skip semantic_tokens
+        run: cargo test --locked -- --skip _semantic_tokens
 
   semantic:
     name: Semantic highlighting snapshots
